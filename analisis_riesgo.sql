@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Proyecto: Backend Bancario - Base de Datos de Riesgo
--- Autor: William Lujan Arispe (Ingeniero de Sistemas)
+-- Autor: William Lujan Arispe
 -- Fecha: Febrero 2026
 -- Descripción: Script SQL para estructurar y analizar cartera de créditos.
 --              Demuestra DDL, DML, JOINs, CASE WHEN y análisis de morosidad.

@@ -1,11 +1,11 @@
 ﻿ID_Proposito,Proposito,Categoria_Proposito
-1,Radio/Televisión,Hogar
-2,Educación,Personal
-3,Muebles/Equipamiento,Hogar
-4,Auto (Nuevo),Vehículos
-5,Auto (Usado),Vehículos
-6,Negocio,Negocio
-7,Electrodomésticos,Hogar
-8,Reparaciones,Hogar
-9,Otros,Otros
-10,Recapacitación,Personal
+1,Muebles/Equipamiento,Hogar
+2,Reparaciones,Hogar
+3,Auto (Usado),Vehículos
+4,Otros,Otros
+5,Auto (Nuevo),Vehículos
+6,Recapacitación,Personal
+7,Radio/Televisión,Hogar
+8,Electrodomésticos,Hogar
+9,Negocio,Negocio
+10,Vacaciones,Personal

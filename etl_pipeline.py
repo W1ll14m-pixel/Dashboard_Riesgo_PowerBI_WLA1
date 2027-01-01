@@ -2,7 +2,7 @@
 =============================================================================
  ETL PIPELINE — Dashboard Estratégico de Riesgo Crediticio
  Dataset: German Credit Data (UCI / Kaggle)
- Autor: Data Analyst | Ingeniería de Datos
+ Autor: William Lujan Arispe
  Fecha: 2026-02-09
 =============================================================================
  Este script realiza:
@@ -45,16 +45,11 @@ def descargar_dataset():
         return filepath
     
     print("📥 Descargando German Credit Data desde UCI...")
-    try:
-        response = requests.get(url, timeout=30)
-        response.raise_for_status()
-        with open(filepath, 'w') as f:
-            f.write(response.text)
-        print(f"✅ Dataset descargado: {filepath}")
-    except Exception as e:
-        print(f"⚠️  Error descargando: {e}")
-        print("📋 Generando dataset sintético basado en distribución original...")
-        return None
+    response = requests.get(url, timeout=30)
+    response.raise_for_status()
+    with open(filepath, 'w') as f:
+        f.write(response.text)
+    print(f"✅ Dataset descargado: {filepath}")
     
     return filepath
 
@@ -73,7 +68,7 @@ COLUMN_NAMES = [
     'Cuenta_Ahorro',        # A6
     'Empleo_Desde',         # A7
     'Tasa_Cuota',           # A8
-    'Estado_Personal_Sexo', # A9
+    'Estado_Personal',      # A9
     'Otros_Deudores',       # A10
     'Residencia_Desde',     # A11
     'Propiedad',            # A12
@@ -88,43 +83,53 @@ COLUMN_NAMES = [
     'Riesgo'                # Target: 1=Good, 2=Bad
 ]
 
-# ── DICCIONARIOS DE DECODIFICACIÓN COMPLETOS ──────────────────────────────
+# ── DICCIONARIOS DE DECODIFICACIÓN ────────────────────────────────────────
+#
+# La tabla de códigos que acompaña a estos datos en UCI está mal: las etiquetas de
+# ocho columnas no corresponden a su código. Con ella, "A46" es Educación y los que
+# tienen la cuenta en rojo pagan peor que los que no tienen cuenta. Ésta es la tabla
+# corregida, sacada de las fuentes en alemán por Ulrike Grömping:
+#
+#   South German Credit Data: Correcting a Widely Used Data Set (2019)
+#   https://www1.beuth-hochschule.de/FB_II/reports/Report-2019-004.pdf
+#
+# tests/test_codigos.py compara los conteos de este archivo con los de su Tabla 1.
 
 DECODE_STATUS_CUENTA = {
-    'A11': '< 0 DM (Sobregiro)',
-    'A12': '0 - 200 DM (Bajo balance)',
-    'A13': '>= 200 DM (Buen balance)',
-    'A14': 'Sin cuenta corriente'
+    'A11': 'Sin cuenta corriente',
+    'A12': '< 0 DM (Sobregiro)',
+    'A13': '0 - 200 DM (Bajo balance)',
+    'A14': '>= 200 DM (Buen balance)'  # o sueldo depositado ahí por un año o más
 }
 
 DECODE_HISTORIAL = {
-    'A30': 'Sin créditos / todos pagados',
-    'A31': 'Todos créditos pagados en este banco',
-    'A32': 'Créditos existentes pagados puntualmente',
-    'A33': 'Retraso en pagos pasados',
-    'A34': 'Cuenta crítica / créditos en otros bancos'
+    'A30': 'Retraso en pagos pasados',
+    'A31': 'Cuenta crítica / créditos en otros bancos',
+    'A32': 'Sin créditos / todos pagados',
+    'A33': 'Créditos existentes pagados puntualmente',
+    'A34': 'Todos créditos pagados en este banco'
 }
 
 DECODE_PROPOSITO = {
-    'A40': 'Auto (Nuevo)',
-    'A41': 'Auto (Usado)',
-    'A42': 'Muebles/Equipamiento',
-    'A43': 'Radio/Televisión',
-    'A44': 'Electrodomésticos',
-    'A45': 'Reparaciones',
-    'A46': 'Educación',
-    'A47': 'Vacaciones',
-    'A48': 'Recapacitación',
-    'A49': 'Negocio',
-    'A410': 'Otros'
+    'A40': 'Otros',
+    'A41': 'Auto (Nuevo)',
+    'A42': 'Auto (Usado)',
+    'A43': 'Muebles/Equipamiento',
+    'A44': 'Radio/Televisión',
+    'A45': 'Electrodomésticos',
+    'A46': 'Reparaciones',
+    'A47': 'Educación',  # no hay ni un préstamo con este código
+    'A48': 'Vacaciones',
+    'A49': 'Recapacitación',
+    'A410': 'Negocio'
 }
 
 DECODE_AHORRO = {
-    'A61': '< 100 DM',
-    'A62': '100 - 500 DM',
-    'A63': '500 - 1000 DM',
-    'A64': '>= 1000 DM',
-    'A65': 'Sin cuenta de ahorro'
+    'A61': 'Sin cuenta de ahorro o desconocido',
+    'A62': '< 100 DM',
+    'A63': '100 - 500 DM',
+    'A64': '500 - 1000 DM',
+    'A65': '>= 1000 DM'
 }
 
 DECODE_EMPLEO = {
@@ -135,12 +140,13 @@ DECODE_EMPLEO = {
     'A75': '>= 7 años'
 }
 
-DECODE_ESTADO_SEXO = {
-    'A91': 'Hombre - Divorciado/Separado',
-    'A92': 'Mujer - Divorciada/Separada/Casada',
-    'A93': 'Hombre - Soltero',
-    'A94': 'Hombre - Casado/Viudo',
-    'A95': 'Mujer - Soltera'
+# El código A92 junta a mujeres no solteras con hombres solteros: con estos datos
+# no se puede saber quién es hombre y quién es mujer.
+DECODE_ESTADO_PERSONAL = {
+    'A91': 'Hombre divorciado o separado',
+    'A92': 'Mujer no soltera u hombre soltero',
+    'A93': 'Hombre casado o viudo',
+    'A94': 'Mujer soltera'
 }
 
 DECODE_OTROS_DEUDORES = {
@@ -150,10 +156,10 @@ DECODE_OTROS_DEUDORES = {
 }
 
 DECODE_PROPIEDAD = {
-    'A121': 'Bienes raíces',
-    'A122': 'Seguro de vida / Ahorro',
-    'A123': 'Auto u otros bienes',
-    'A124': 'Sin propiedad conocida'
+    'A121': 'Sin propiedad o desconocida',
+    'A122': 'Auto u otros bienes',
+    'A123': 'Seguro de vida / Ahorro para vivienda',
+    'A124': 'Bienes raíces'
 }
 
 DECODE_OTROS_PLANES = {
@@ -163,9 +169,9 @@ DECODE_OTROS_PLANES = {
 }
 
 DECODE_VIVIENDA = {
-    'A151': 'Alquiler',
-    'A152': 'Propia',
-    'A153': 'Gratuita'
+    'A151': 'Gratuita',
+    'A152': 'Alquiler',
+    'A153': 'Propia'
 }
 
 DECODE_TRABAJO = {
@@ -181,21 +187,22 @@ DECODE_TELEFONO = {
 }
 
 DECODE_EXTRANJERO = {
-    'A201': 'Sí',
-    'A202': 'No'
+    'A201': 'No',
+    'A202': 'Sí'
+}
+
+DECODE_DEPENDIENTES = {
+    1: '0 a 2',
+    2: '3 o más'
 }
 
 
 def cargar_y_decodificar(filepath):
     """Carga el dataset crudo y aplica TODAS las decodificaciones."""
     
-    if filepath and os.path.exists(filepath):
-        print("📂 Cargando dataset crudo...")
-        df = pd.read_csv(filepath, sep=' ', header=None, names=COLUMN_NAMES)
-    else:
-        print("🔧 Generando dataset sintético...")
-        df = generar_dataset_sintetico()
-        
+    print("📂 Cargando dataset crudo...")
+    df = pd.read_csv(filepath, sep=' ', header=None, names=COLUMN_NAMES)
+    
     print(f"   → {len(df)} registros cargados, {len(df.columns)} columnas")
     
     # ── Decodificar target: 1=Good, 2=Bad ──
@@ -210,14 +217,15 @@ def cargar_y_decodificar(filepath):
         'Proposito': DECODE_PROPOSITO,
         'Cuenta_Ahorro': DECODE_AHORRO,
         'Empleo_Desde': DECODE_EMPLEO,
-        'Estado_Personal_Sexo': DECODE_ESTADO_SEXO,
+        'Estado_Personal': DECODE_ESTADO_PERSONAL,
         'Otros_Deudores': DECODE_OTROS_DEUDORES,
         'Propiedad': DECODE_PROPIEDAD,
         'Otros_Planes_Cuota': DECODE_OTROS_PLANES,
         'Vivienda': DECODE_VIVIENDA,
         'Trabajo': DECODE_TRABAJO,
         'Telefono': DECODE_TELEFONO,
-        'Extranjero': DECODE_EXTRANJERO
+        'Extranjero': DECODE_EXTRANJERO,
+        'Personas_Dependientes': DECODE_DEPENDIENTES
     }
     
     for col, mapping in decodificaciones.items():
@@ -225,56 +233,7 @@ def cargar_y_decodificar(filepath):
         decoded_count = df[col].isin(mapping.values()).sum()
         print(f"   ✓ {col}: {decoded_count}/{len(df)} valores decodificados")
     
-    # ── Separar Género y Estado Civil ──
-    df['Genero'] = df['Estado_Personal_Sexo'].apply(
-        lambda x: 'Masculino' if 'Hombre' in str(x) else 'Femenino'
-    )
-    df['Estado_Civil'] = df['Estado_Personal_Sexo'].apply(extraer_estado_civil)
-    
     return df
-
-
-def extraer_estado_civil(texto):
-    """Extrae el estado civil del campo combinado."""
-    texto = str(texto)
-    if 'Soltero' in texto or 'Soltera' in texto:
-        return 'Soltero/a'
-    elif 'Casado' in texto or 'Casada' in texto:
-        return 'Casado/a'
-    elif 'Divorciado' in texto or 'Divorciada' in texto or 'Separado' in texto:
-        return 'Divorciado/a'
-    elif 'Viudo' in texto:
-        return 'Viudo/a'
-    return 'Desconocido'
-
-
-def generar_dataset_sintetico():
-    """Genera un dataset sintético con la misma distribución que el German Credit Data."""
-    n = 1000
-    data = {
-        'Status_Cuenta': np.random.choice(['A11', 'A12', 'A13', 'A14'], n, p=[0.27, 0.27, 0.06, 0.40]),
-        'Duracion_Meses': np.random.choice([6, 12, 18, 24, 36, 48, 60], n),
-        'Historial_Crediticio': np.random.choice(['A30', 'A31', 'A32', 'A33', 'A34'], n, p=[0.04, 0.05, 0.53, 0.09, 0.29]),
-        'Proposito': np.random.choice(['A40', 'A41', 'A42', 'A43', 'A46', 'A49'], n, p=[0.23, 0.10, 0.18, 0.28, 0.05, 0.16]),
-        'Monto_Credito': np.random.lognormal(mean=7.8, sigma=0.7, size=n).astype(int),
-        'Cuenta_Ahorro': np.random.choice(['A61', 'A62', 'A63', 'A64', 'A65'], n, p=[0.60, 0.10, 0.06, 0.05, 0.19]),
-        'Empleo_Desde': np.random.choice(['A71', 'A72', 'A73', 'A74', 'A75'], n, p=[0.06, 0.17, 0.34, 0.17, 0.26]),
-        'Tasa_Cuota': np.random.choice([1, 2, 3, 4], n, p=[0.20, 0.23, 0.25, 0.32]),
-        'Estado_Personal_Sexo': np.random.choice(['A91', 'A92', 'A93', 'A94'], n, p=[0.05, 0.31, 0.55, 0.09]),
-        'Otros_Deudores': np.random.choice(['A101', 'A102', 'A103'], n, p=[0.91, 0.04, 0.05]),
-        'Residencia_Desde': np.random.choice([1, 2, 3, 4], n, p=[0.13, 0.31, 0.15, 0.41]),
-        'Propiedad': np.random.choice(['A121', 'A122', 'A123', 'A124'], n, p=[0.28, 0.23, 0.33, 0.16]),
-        'Edad': np.random.normal(loc=35, scale=11, size=n).clip(19, 75).astype(int),
-        'Otros_Planes_Cuota': np.random.choice(['A141', 'A142', 'A143'], n, p=[0.14, 0.05, 0.81]),
-        'Vivienda': np.random.choice(['A151', 'A152', 'A153'], n, p=[0.18, 0.71, 0.11]),
-        'Creditos_Existentes': np.random.choice([1, 2, 3, 4], n, p=[0.63, 0.33, 0.03, 0.01]),
-        'Trabajo': np.random.choice(['A171', 'A172', 'A173', 'A174'], n, p=[0.02, 0.20, 0.63, 0.15]),
-        'Personas_Dependientes': np.random.choice([1, 2], n, p=[0.85, 0.15]),
-        'Telefono': np.random.choice(['A191', 'A192'], n, p=[0.60, 0.40]),
-        'Extranjero': np.random.choice(['A201', 'A202'], n, p=[0.04, 0.96]),
-        'Riesgo': np.random.choice([1, 2], n, p=[0.70, 0.30])
-    }
-    return pd.DataFrame(data)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -420,7 +379,7 @@ def crear_star_schema(df):
     # DIMENSIÓN: Dim_Cliente
     # ═══════════════════════════════════════════════════════════════════
     dim_cliente = df[[
-        'ID_Cliente', 'Edad', 'Rango_Edad', 'Genero', 'Estado_Civil',
+        'ID_Cliente', 'Edad', 'Rango_Edad', 'Estado_Personal',
         'Trabajo', 'Empleo_Desde', 'Vivienda', 'Propiedad',
         'Status_Cuenta', 'Cuenta_Ahorro', 'Historial_Crediticio',
         'Telefono', 'Extranjero', 'Personas_Dependientes',
@@ -478,7 +437,7 @@ def crear_star_schema(df):
     # TABLA PLANA (Alternativa completa para análisis exploratorio)
     # ═══════════════════════════════════════════════════════════════════
     tabla_completa = df[[
-        'ID_Prestamo', 'Edad', 'Rango_Edad', 'Genero', 'Estado_Civil',
+        'ID_Prestamo', 'Edad', 'Rango_Edad', 'Estado_Personal',
         'Trabajo', 'Empleo_Desde', 'Vivienda', 'Propiedad',
         'Status_Cuenta', 'Cuenta_Ahorro', 'Historial_Crediticio',
         'Proposito', 'Monto_Credito', 'Duracion_Meses', 'Tasa_Cuota',

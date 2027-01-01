@@ -1,113 +1,65 @@
-# 🏦 Dashboard Estratégico de Riesgo Crediticio
+# 44% of education loans went bad. There were no education loans
 
-## Análisis de Cartera y Predicción de Morosidad
+![What each code said and what it really is: education was repairs, new car was others, used car was new car](docs/portada.jpg)
 
----
+1,000 loans from a German bank, cleaned with Python, modelled for Power BI and queried with SQL. And a wrong label table that fooled me, which I found by checking my own result.
 
-## 📋 Descripción del Proyecto
+**En español:** mil préstamos de un banco alemán, ordenados con Python para Power BI y SQL. La tabla de etiquetas que los acompaña está mal, y mi primera versión repitió el error. Aquí está cómo lo encontré y las cifras corregidas.
 
-Un banco ficticio está perdiendo dinero porque aprueba créditos a personas que no pagan. Este proyecto identifica patrones de riesgo para reducir la tasa de impagos (Default Rate) y mejorar la calidad de la cartera.
+## The mistake I found in my own work
 
-El sistema consta de dos componentes:
-- **Frontend Analítico:** Dashboard interactivo en Power BI con 3 páginas y 20+ medidas DAX.
-- **Backend SQL:** Base de datos relacional con consultas avanzadas de riesgo crediticio.
+I gave each borrower a score with sensible rules: points for paying on time, for money in the account, for a steady job, for owning a home. The first version of this page said that it cut bad loans in half.
 
-## 🛠️ Tecnologías
+Then I checked it. My score ranked borrowers **worse than tossing a coin** (AUC 0.47). People with a spotless history failed 62.5% of the time. People in trouble, 17.1%. Either everything a bank believes is false, or the labels were.
 
-| Componente | Tecnología | Uso |
-|------------|------------|-----|
-| ETL Pipeline | Python 3 + Pandas + NumPy | Descarga, limpieza, transformación y modelado Star Schema |
-| Visualización | Power BI Desktop | Dashboard de 3 páginas con IA (Decomposition Tree, Key Influencers) |
-| Base de Datos | SQL (ANSI Standard) | DDL, DML, DQL — Compatible con PostgreSQL/SQLite/MySQL |
-| Versionamiento | Git + GitHub | Control de versiones y portafolio profesional |
+It was the labels. The code table published with this data is wrong in several columns. Ulrike Grömping showed it in 2019, in [South German Credit Data: Correcting a Widely Used Data Set](https://www1.beuth-hochschule.de/FB_II/reports/Report-2019-004.pdf). The "education" loans were for repairs, and the "spotless" borrowers were the ones who had paid late.
 
-## 📂 Estructura del Proyecto
+With her table and the very same rules, the score works:
 
-```
-Credit_Risk_Dashboard/
-├── README.md                    ← Este archivo
-├── etl_pipeline.py              ← Pipeline ETL completo (Python/Pandas)
-├── analisis_riesgo.sql          ← Backend SQL con 5 consultas analíticas
-├── dax_measures.dax             ← 20+ medidas DAX para Power BI
-├── POWER_BI_GUIDE.md            ← Guía paso a paso del dashboard
-└── data/
-    ├── raw/
-    │   └── german_credit.data   ← Dataset crudo (UCI ML Repository)
-    └── processed/
-        ├── Fact_Prestamos.csv   ← Tabla de Hechos (1,000 préstamos)
-        ├── Dim_Cliente.csv      ← Dimensión Clientes (19 atributos)
-        ├── Dim_Proposito.csv    ← Dimensión Propósito (10 categorías)
-        ├── Dim_Tiempo.csv       ← Dimensión Tiempo (672 fechas)
-        ├── Dim_Riesgo.csv       ← Dimensión Riesgo (Good/Bad)
-        └── Tabla_Completa.csv   ← Tabla desnormalizada (33 columnas)
-```
+| | With the labels as published | With the corrected labels |
+|---|---:|---:|
+| How well it ranks borrowers (AUC, 0.50 is a coin) | 0.47 | **0.69** |
+| Bad loans among scores of 650 or more | 33.5% | **15.6%** |
 
-## 📊 Hallazgos Clave
+[`tests/test_codigos.py`](tests/test_codigos.py) compares this data with the counts in her paper, label by label.
 
-| Métrica | Valor |
-|---------|-------|
-| 🔴 **Tasa de Morosidad Global** | **30.0%** |
-| 💰 Monto Total Prestado | 3,271,258 DM |
-| 💸 Monto en Riesgo | 1,181,438 DM |
-| 📊 Score Promedio | 574 / 850 |
-| 👤 Mayor riesgo por edad | **18-25 años (42.1%)** |
-| 🎯 Mayor riesgo por propósito | **Educación (44.0%)** |
+## What the data says
 
-### Insight Principal
-> *"Los jóvenes de 18-25 años que solicitan créditos para educación con cuentas en sobregiro representan el segmento de mayor riesgo. Implementar un umbral de Score ≥ 550 reduciría la morosidad al ~15% manteniendo el 75% del volumen."*
+| Loans | How many | Went bad |
+|---|---:|---:|
+| All of them | 1,000 | 30.0% |
+| Borrower had paid late before | 40 | 62.5% |
+| Had paid back every loan at this bank | 293 | 17.1% |
+| No checking account at the bank | 274 | 49.3% |
+| Account overdrawn | 269 | 39.0% |
+| At least 200 marks, or a year's salary paid in | 394 | 11.7% |
+| For repairs | 50 | 44.0% |
+| For a used car | 181 | 32.0% |
+| For a new car | 103 | 16.5% |
+| Up to 12 months | 359 | 21.2% |
+| More than 36 months | 87 | 51.7% |
 
-## 🔍 Componente SQL — Base de Datos de Riesgo
+The loans are from 1973 to 1975, and the sample was built with many more bad ones than the bank really had, so 30% is not its real rate. The data can't tell men from women either: one code mixes them.
 
-El archivo `analisis_riesgo.sql` demuestra:
+## What is in here
 
-| Paso | Técnica SQL | Descripción |
-|------|-------------|-------------|
-| DDL | `CREATE TABLE`, PK/FK | Arquitectura relacional Clientes ↔ Préstamos |
-| DML | `INSERT INTO` | Ingesta de datos de prueba |
-| DQL 1 | `JOIN` + `CASE WHEN` + `GROUP BY` | Tasa de morosidad por categoría |
-| DQL 2 | `HAVING` + Agregaciones | Perfil de clientes morosos |
-| DQL 3 | `SUM` + `AVG` + `ROUND` | KPIs ejecutivos de cartera |
-| DQL 4 | Segmentación | Análisis de riesgo por vivienda |
-| DQL 5 | `GROUP_CONCAT` + `ORDER BY` | Top clientes por exposición |
+| File | What it does |
+|---|---|
+| `etl_pipeline.py` | Turns the codes into words and writes the tables |
+| `data/processed/` | One table of loans and four of details (customer, purpose, date, result), ready for Power BI |
+| `dax_measures.dax` | The Power BI formulas: default rate, money at risk, expected loss |
+| `analisis_riesgo.sql` | Two related tables with six sample loans, and five questions in SQL |
 
-## 📈 Componente Power BI — Dashboard de 3 Páginas
+The application dates and the score are made by the script. Everything else comes from the [original data](https://archive.ics.uci.edu/dataset/144/statlog+german+credit+data).
 
-1. **Resumen Ejecutivo** — KPIs, morosidad por propósito, tendencia temporal
-2. **Perfil de Riesgo** — Scatter Plot (Edad vs Monto), Decomposition Tree (IA), Heat Map
-3. **Score y Predicción** — Distribución de scores, Key Influencers (IA), simulador de corte
+## Run it
 
-### Medidas DAX Principales
-- `Tasa_Morosidad` — % de créditos Bad / Total
-- `Monto_Riesgo` — Exposición financiera total en mora
-- `Score_Cliente` — Score simulado tipo FICO (300-850)
-- `Perdida_Esperada` — PD × LGD × EAD (Basilea II simplificado)
-- `Indice_Riesgo_Relativo` — Comparación segmento vs promedio global
-
-## 🚀 Cómo Ejecutar
-
-### ETL Pipeline (Python)
 ```bash
-python3 -m venv env && source env/bin/activate
-pip install pandas numpy requests
-python3 etl_pipeline.py
+pip install pandas numpy requests pytest
+python etl_pipeline.py
+python -m pytest
 ```
-
-### SQL (cualquier motor)
-1. Abrir `analisis_riesgo.sql` en SQLiteOnline.com o tu RDBMS preferido
-2. Ejecutar bloques en orden: CREATE → INSERT → SELECT
-
-### Power BI
-1. Abrir Power BI Desktop
-2. Obtener datos → Texto/CSV → Importar archivos de `data/processed/`
-3. Crear relaciones según el Star Schema documentado en `POWER_BI_GUIDE.md`
-4. Copiar medidas DAX de `dax_measures.dax`
-
-## 📚 Dataset
-
-**German Credit Data** — UCI Machine Learning Repository  
-1,000 registros con 20 atributos originales, decodificados y enriquecidos a 33 columnas.
 
 ---
 
-*Autor: William Lujan Arispe | Ingeniero de Sistemas*  
-*Fecha: Febrero 2026*
+William Lujan Arispe, Cochabamba, Bolivia. [Portfolio](https://w1ll14m-pixel.github.io/en/) · [LinkedIn](https://www.linkedin.com/in/william-lujan-arispe)
