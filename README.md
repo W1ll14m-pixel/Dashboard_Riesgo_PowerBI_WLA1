@@ -1,5 +1,7 @@
 # 44% of education loans went bad. There were no education loans
 
+[![pruebas](https://github.com/W1ll14m-pixel/Dashboard_Riesgo_PowerBI_WLA1/actions/workflows/pruebas.yml/badge.svg)](https://github.com/W1ll14m-pixel/Dashboard_Riesgo_PowerBI_WLA1/actions/workflows/pruebas.yml)
+
 ![What each code said and what it really is: education was repairs, new car was others, used car was new car](docs/portada.jpg)
 
 1,000 loans from a German bank, cleaned with Python, modelled for Power BI and queried with SQL. And a wrong label table that fooled me, which I found by checking my own result.
